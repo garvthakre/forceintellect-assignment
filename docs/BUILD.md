@@ -67,6 +67,8 @@ Command requirements:
 | `evaluate` | Reads a file in the same format as `practice_tickets.json` (a list of `{"input": ..., "gold": ...}` items), runs your system on every `input`, compares the result with `gold` and writes `metrics.json` (see [`validation/VALIDATION.md`](../validation/VALIDATION.md)).                                  |
 | `view`     | `--role` is one of `client`, `support`, `functional` or `developer`. `--user` and `--assigned-to` apply only to developers. The output is JSON containing **only** what that viewer may see (see [Developer fixes are private](../README.md#22-developer-fixes-are-private-r5) in the main README). The exact field names in the view are up to you. |
 
+For this CLI assignment, a developer sees `technical_solution` only when `--role developer` is supplied and the non-empty `--user` exactly matches `--assigned-to`. Ticket text is never used for authorization. The caller must provide these identity and assignment values; this CLI does not authenticate users or verify assignments against a trusted service. A deployed system must obtain both from trusted authentication and ticket-assignment records, not from caller-controlled arguments.
+
 ## 4. Setup and tooling
 
 You may use any tools you prefer. The notes below describe what will be easiest for us to run.

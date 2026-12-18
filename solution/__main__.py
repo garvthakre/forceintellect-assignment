@@ -1,8 +1,10 @@
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from solution.access_control import ViewError, view_file
 from solution.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from solution.pipeline import predict_file
 
@@ -66,6 +68,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (KnowledgeBaseError, OSError, ValueError) as error:
             parser.error(str(error))
         return 1 if failed_records else 0
+    if arguments.command == "view":
+        try:
+            viewer_output = view_file(
+                arguments.predictions,
+                arguments.ticket_id,
+                role=arguments.role,
+                user=arguments.user,
+                assigned_to=arguments.assigned_to,
+            )
+        except (OSError, ViewError) as error:
+            parser.error(str(error))
+        print(json.dumps(viewer_output, ensure_ascii=False))
+        return 0
     parser.error(f"{arguments.command} command is not implemented yet")
     return 2
 

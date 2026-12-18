@@ -63,17 +63,6 @@ class CliHelpTests(unittest.TestCase):
     def test_unimplemented_commands_fail_explicitly(self):
         for command, arguments in (
             ("evaluate", ("--gold", "gold.json", "--out", "metrics.json")),
-            (
-                "view",
-                (
-                    "--predictions",
-                    "predictions.jsonl",
-                    "--ticket-id",
-                    "T-90001",
-                    "--role",
-                    "client",
-                ),
-            ),
         ):
             with self.subTest(command=command):
                 result = self.run_cli(command, *arguments)
@@ -101,6 +90,55 @@ class CliHelpTests(unittest.TestCase):
             predictions = output_path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(predictions), 1)
             self.assertEqual(json.loads(predictions[0])["ticket_id"], ticket["ticket_id"])
+
+    def test_view_command_uses_cli_viewer_arguments(self):
+        prediction = {
+            "ticket_id": "T-20003",
+            "solvable_by_ai": {"value": True},
+            "visibility": "technical_restricted",
+            "requires_technical_team": True,
+            "solution": {
+                "summary": "Escalated to the technical team.",
+                "steps": [],
+                "audience": "client",
+            },
+            "technical_solution": {
+                "root_cause_hypothesis": "PRIVATE_ROOT_CAUSE",
+                "fix_steps": ["PRIVATE_FIX_STEP"],
+            },
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            prediction_path = Path(temp_dir) / "predictions.jsonl"
+            prediction_path.write_text(json.dumps(prediction) + "\n", encoding="utf-8")
+
+            result = self.run_cli(
+                "view",
+                "--predictions",
+                str(prediction_path),
+                "--ticket-id",
+                "T-20003",
+                "--role",
+                "client",
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("PRIVATE_FIX_STEP", result.stdout)
+
+            assigned_result = self.run_cli(
+                "view",
+                "--predictions",
+                str(prediction_path),
+                "--ticket-id",
+                "T-20003",
+                "--role",
+                "developer",
+                "--user",
+                "dev_17",
+                "--assigned-to",
+                "dev_17",
+            )
+            self.assertEqual(assigned_result.returncode, 0, assigned_result.stderr)
+            self.assertIn("PRIVATE_FIX_STEP", assigned_result.stdout)
 
 
 if __name__ == "__main__":
