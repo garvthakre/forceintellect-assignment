@@ -177,3 +177,46 @@ Do not add code, screenshots, notebooks or other files inside `submission/`. You
 4. **Honest reporting.** If something does not work, say so in your report. Honest engineering and clear reasoning are valued more than artificially impressive results.
 
 This assignment tests how you approach a real-world AI engineering problem. A perfect, production-ready system is not expected. We want to see whether you can break down a problem, make sensible technical decisions, build a working solution, evaluate it honestly and understand its limitations.
+
+## Running the implementation
+
+Use Python 3.10 or newer and run commands from the repository root. The current implementation uses only the Python standard library; no API key, `.env` file, or package installation is required.
+
+Check the available commands and load the local knowledge base:
+
+```powershell
+python --version
+python -m solution --help
+python -m solution index --tickets data/tickets/past_tickets.json
+```
+
+To try a prediction, save one or more valid ticket objects as JSONL (one JSON object per line) in `my_tickets.jsonl`. Each object must follow `data/schema/ticket_input.schema.json`. For example:
+
+```json
+{"ticket_id":"T-99999","created_at":"2026-12-18T10:00:00Z","client_id":"C-EXAMPLE","subject":"Approval page unavailable","description":"The approval page does not load after sign in."}
+```
+
+Then generate predictions and view one as a client:
+
+```powershell
+python -m solution predict --input my_tickets.jsonl --output predictions.jsonl
+python -m solution view --predictions predictions.jsonl --ticket-id T-99999 --role client
+```
+
+Generate metrics from the supplied evaluation dataset. Replace `Your Name` with your candidate name:
+
+```powershell
+python -m solution evaluate --gold data/tickets/practice_tickets.json --out submission/metrics.json --candidate-name "Your Name"
+```
+
+The evaluation command creates the output directory if needed. Write `submission/report.md` yourself using `docs/REPORT.md` and `submission_templates/report.md`; AI tools must not write or edit the report. After both submission files are ready, validate them:
+
+```powershell
+python validation/validate_submission.py --submission submission/
+```
+
+Run the test suite with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
