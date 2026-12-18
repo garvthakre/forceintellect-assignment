@@ -64,6 +64,19 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(finance_note.source_type, "module_note")
         self.assertTrue(finance_note.matched_signals)
 
+    def test_module_code_prefix_supports_misclassified_historical_ticket(self):
+        results = retrieve(
+            self.knowledge_base,
+            "Supplier file refuses parts. Product numbers won't go into our buying upload.",
+            module="procurement",
+            limit=5,
+        )
+
+        supplier_mapping = next(
+            result for result in results if result.source_id == "T-10047"
+        )
+        self.assertIn("module_prefix:PRC", supplier_mapping.matched_signals)
+
     def test_results_only_reference_loaded_sources(self):
         results = retrieve(
             self.knowledge_base,

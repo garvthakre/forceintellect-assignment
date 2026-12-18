@@ -1,8 +1,10 @@
 import argparse
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from solution.knowledge_base import KnowledgeBaseError, load_knowledge_base
+from solution.pipeline import predict_file
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -52,6 +54,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             "No persistent index is needed."
         )
         return 0
+    if arguments.command == "predict":
+        tickets_path = Path(__file__).resolve().parents[1] / "data" / "tickets" / "past_tickets.json"
+        try:
+            knowledge_base = load_knowledge_base(tickets_path)
+            failed_records = predict_file(
+                arguments.input,
+                arguments.output,
+                knowledge_base,
+            )
+        except (KnowledgeBaseError, OSError, ValueError) as error:
+            parser.error(str(error))
+        return 1 if failed_records else 0
     parser.error(f"{arguments.command} command is not implemented yet")
     return 2
 

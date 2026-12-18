@@ -7,6 +7,13 @@ from solution.knowledge_base import HistoricalTicket, KnowledgeBase, ModuleNote
 
 
 _ERROR_CODE_PATTERN = re.compile(r"\b[A-Z]{2,8}(?:-[A-Z0-9]+)+\b", re.IGNORECASE)
+_MODULE_BY_ERROR_PREFIX = {
+    "FIN": "finance",
+    "INV": "inventory",
+    "SAL": "sales",
+    "PRC": "procurement",
+    "HR": "hr_payroll",
+}
 _CONFIG_KEY_PATTERN = re.compile(
     r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b",
     re.IGNORECASE,
@@ -14,29 +21,48 @@ _CONFIG_KEY_PATTERN = re.compile(
 _WORD_PATTERN = re.compile(r"[a-z0-9]+")
 _STOP_WORDS = {
     "a",
+    "about",
     "an",
     "and",
     "are",
     "as",
     "at",
+    "been",
     "be",
     "by",
+    "can",
+    "could",
+    "do",
+    "does",
+    "dont",
+    "don",
     "for",
     "from",
+    "go",
+    "have",
+    "help",
     "how",
+    "into",
     "in",
     "is",
     "it",
+    "just",
+    "our",
     "of",
     "on",
     "or",
+    "pls",
+    "please",
     "the",
+    "their",
     "to",
     "was",
     "what",
     "when",
     "where",
     "with",
+    "yet",
+    "wont",
 }
 
 
@@ -75,6 +101,7 @@ def retrieve(
     for source_type, source_id, source, text, source_module in documents:
         matched_errors = ()
         matched_configs = ()
+        matched_module_prefixes = ()
         if isinstance(source, HistoricalTicket):
             matched_errors = tuple(
                 sorted(error_codes.intersection(code.casefold() for code in source.error_codes))
@@ -82,6 +109,17 @@ def retrieve(
             matched_configs = tuple(
                 sorted(config_keys.intersection(key.casefold() for key in source.config_keys))
             )
+            if module is not None:
+                matched_module_prefixes = tuple(
+                    sorted(
+                        {
+                            code.split("-", 1)[0].upper()
+                            for code in source.error_codes
+                            if _MODULE_BY_ERROR_PREFIX.get(code.split("-", 1)[0].upper())
+                            == module.casefold()
+                        }
+                    )
+                )
 
         keyword_score = _weighted_overlap(query_terms, _terms(text), idf)
         module_match = (
@@ -89,7 +127,13 @@ def retrieve(
             and isinstance(source, ModuleNote)
             and source_module == module.casefold()
         )
-        if not matched_errors and not matched_configs and keyword_score == 0 and not module_match:
+        if (
+            not matched_errors
+            and not matched_configs
+            and keyword_score == 0
+            and not module_match
+            and not matched_module_prefixes
+        ):
             continue
 
         if matched_errors:
@@ -107,6 +151,11 @@ def retrieve(
             if keyword_score:
                 matching_terms = sorted(query_terms.intersection(_terms(text)))
                 signals += ("keywords:" + ",".join(matching_terms),)
+            if matched_module_prefixes:
+                relevance += 0.2
+                signals += tuple(
+                    f"module_prefix:{prefix}" for prefix in matched_module_prefixes
+                )
             if module_match:
                 relevance += 0.1
                 signals += (f"module:{source_module}",)
@@ -149,11 +198,15 @@ def _documents(
 
 
 def _terms(text: str) -> set[str]:
-    return {
-        term
-        for term in _WORD_PATTERN.findall(text.casefold())
-        if len(term) > 1 and term not in _STOP_WORDS
-    }
+    terms = set()
+    for term in _WORD_PATTERN.findall(text.casefold()):
+        if term.endswith("ies") and len(term) > 4:
+            term = term[:-3] + "y"
+        elif term.endswith("s") and len(term) > 4 and not term.endswith("ss"):
+            term = term[:-1]
+        if len(term) > 1 and term not in _STOP_WORDS:
+            terms.add(term)
+    return terms
 
 
 def _inverse_document_frequency(
