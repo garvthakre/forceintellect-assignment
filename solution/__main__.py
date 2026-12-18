@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from solution.access_control import ViewError, view_file
+from solution.evaluation import evaluate_file
 from solution.knowledge_base import KnowledgeBaseError, load_knowledge_base
 from solution.pipeline import predict_file
 
@@ -26,6 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate_parser = commands.add_parser("evaluate", help="Evaluate predictions against labeled tickets.")
     evaluate_parser.add_argument("--gold", required=True, metavar="PATH")
     evaluate_parser.add_argument("--out", required=True, metavar="PATH")
+    evaluate_parser.add_argument("--candidate-name", default="", metavar="NAME")
 
     view_parser = commands.add_parser("view", help="Show a prediction to a specific viewer.")
     view_parser.add_argument("--predictions", required=True, metavar="PATH")
@@ -68,6 +70,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (KnowledgeBaseError, OSError, ValueError) as error:
             parser.error(str(error))
         return 1 if failed_records else 0
+    if arguments.command == "evaluate":
+        tickets_path = Path(__file__).resolve().parents[1] / "data" / "tickets" / "past_tickets.json"
+        try:
+            knowledge_base = load_knowledge_base(tickets_path)
+            result = evaluate_file(
+                arguments.gold,
+                arguments.out,
+                knowledge_base,
+                candidate_name=arguments.candidate_name,
+            )
+        except (KnowledgeBaseError, OSError, ValueError) as error:
+            parser.error(str(error))
+        print(
+            f"Wrote metrics for {result['n_tickets']} tickets "
+            f"to {arguments.out}"
+        )
+        return 0
     if arguments.command == "view":
         try:
             viewer_output = view_file(

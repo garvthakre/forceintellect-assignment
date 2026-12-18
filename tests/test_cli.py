@@ -60,16 +60,6 @@ class CliHelpTests(unittest.TestCase):
         self.assertIn("60 historical tickets", first_result.stdout)
         self.assertIn("5 module notes", first_result.stdout)
 
-    def test_unimplemented_commands_fail_explicitly(self):
-        for command, arguments in (
-            ("evaluate", ("--gold", "gold.json", "--out", "metrics.json")),
-        ):
-            with self.subTest(command=command):
-                result = self.run_cli(command, *arguments)
-
-                self.assertEqual(result.returncode, 2)
-                self.assertIn(f"{command} command is not implemented yet", result.stderr)
-
     def test_predict_command_writes_predictions(self):
         practice_path = ROOT / "data" / "tickets" / "practice_tickets.json"
         ticket = json.loads(practice_path.read_text(encoding="utf-8"))[0]["input"]
@@ -139,6 +129,50 @@ class CliHelpTests(unittest.TestCase):
             )
             self.assertEqual(assigned_result.returncode, 0, assigned_result.stderr)
             self.assertIn("PRIVATE_FIX_STEP", assigned_result.stdout)
+
+    def test_evaluate_command_writes_metrics(self):
+        ticket = {
+            "ticket_id": "T-88882",
+            "created_at": "2026-12-18T10:00:00Z",
+            "client_id": "C-888",
+            "subject": "Approval page is unavailable",
+            "description": "The approval page does not load after sign in.",
+        }
+        gold = [{
+            "input": ticket,
+            "gold": {
+                "solvable_by_ai": True,
+                "is_clear": True,
+                "module": "other",
+                "requires_technical_team": False,
+                "relevant_source_ids": [],
+                "reference_solution": "A test-only reference answer.",
+            },
+        }]
+        schema_path = ROOT / "data" / "schema" / "metrics.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        from validation.validate_submission import validate
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            gold_path = Path(temp_dir) / "gold.json"
+            output_path = Path(temp_dir) / "reports" / "metrics.json"
+            gold_path.write_text(json.dumps(gold), encoding="utf-8")
+
+            result = self.run_cli(
+                "evaluate",
+                "--gold",
+                str(gold_path),
+                "--out",
+                str(output_path),
+                "--candidate-name",
+                "Test Candidate",
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            metrics = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(validate(metrics, schema), [])
+            self.assertEqual(metrics["n_tickets"], 1)
+            self.assertEqual(metrics["candidate_name"], "Test Candidate")
 
 
 if __name__ == "__main__":
