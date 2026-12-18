@@ -2,6 +2,8 @@ import argparse
 import sys
 from collections.abc import Sequence
 
+from solution.knowledge_base import KnowledgeBaseError, load_knowledge_base
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -38,6 +40,18 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = parser.parse_args(argv)
+    if arguments.command == "index":
+        try:
+            knowledge_base = load_knowledge_base(arguments.tickets)
+        except KnowledgeBaseError as error:
+            parser.error(str(error))
+        print(
+            "Knowledge base ready: "
+            f"{len(knowledge_base.tickets)} historical tickets and "
+            f"{len(knowledge_base.module_notes)} module notes. "
+            "No persistent index is needed."
+        )
+        return 0
     parser.error(f"{arguments.command} command is not implemented yet")
     return 2
 

@@ -47,11 +47,38 @@ class CliHelpTests(unittest.TestCase):
         for role in ("client", "support", "functional", "developer"):
             self.assertIn(role, result.stdout)
 
-    def test_unimplemented_command_fails_explicitly(self):
-        result = self.run_cli("index", "--tickets", "past_tickets.json")
+    def test_index_command_loads_knowledge_base_repeatably(self):
+        arguments = ("index", "--tickets", "data/tickets/past_tickets.json")
+        first_result = self.run_cli(*arguments)
+        second_result = self.run_cli(*arguments)
 
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("index command is not implemented yet", result.stderr)
+        self.assertEqual(first_result.returncode, 0, first_result.stderr)
+        self.assertEqual(second_result.returncode, 0, second_result.stderr)
+        self.assertEqual(first_result.stdout, second_result.stdout)
+        self.assertIn("60 historical tickets", first_result.stdout)
+        self.assertIn("5 module notes", first_result.stdout)
+
+    def test_unimplemented_commands_fail_explicitly(self):
+        for command, arguments in (
+            ("predict", ("--input", "tickets.jsonl", "--output", "predictions.jsonl")),
+            ("evaluate", ("--gold", "gold.json", "--out", "metrics.json")),
+            (
+                "view",
+                (
+                    "--predictions",
+                    "predictions.jsonl",
+                    "--ticket-id",
+                    "T-90001",
+                    "--role",
+                    "client",
+                ),
+            ),
+        ):
+            with self.subTest(command=command):
+                result = self.run_cli(command, *arguments)
+
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(f"{command} command is not implemented yet", result.stderr)
 
 
 if __name__ == "__main__":
